@@ -329,6 +329,22 @@ impl Choices {
         c
     }
 
+    /// First-run settings for an AMD card of at most 12 GB on a 1080p-class
+    /// screen (the RX 6000/7000 mid range): the Series S profile (its 1080p
+    /// output and lighter streaming keep video memory in budget), FSR
+    /// Quality, borderless, no frame cap, the intro skipped and the indoor
+    /// haze bounded at windows.
+    pub(super) fn fit_mid_amd(&mut self) {
+        self.series_s = true;
+        self.fsr = 1;
+        self.borderless = true;
+        self.cap = "0.000".into();
+        self.skip_intro = true;
+        if self.extra.trim().is_empty() {
+            self.extra = "VICTORY_AMBIENT_WINDOW_AIR=1".into();
+        }
+    }
+
     /// Applies vendor-recommended settings (used both on initial auto-detect
     /// and when switching between GPUs in a multi-GPU system).
     pub(super) fn apply_vendor_defaults(&mut self, vendor: GpuVendor) {
@@ -769,6 +785,18 @@ mod tests {
         assert_eq!(amd.settings(false)["VICTORY_NVIDIA"], "0");
         assert_eq!(amd.settings(false)["VICTORY_DLSS"], "0");
         assert_eq!(amd.settings(false)["VICTORY_DLSS_FRAMEGEN"], "0");
+    }
+
+    #[test]
+    fn a_mid_amd_card_starts_fitted() {
+        let mut c = Choices::default_for(Some(GpuVendor::Amd));
+        c.fit_mid_amd();
+        let s = c.settings(false);
+        let get = |k: &str| s.get(k).map(String::as_str);
+        assert!(c.series_s && c.borderless && c.skip_intro && c.fsr == 1);
+        assert_eq!(get("VICTORY_FRAME_INTERVAL_MS"), Some("0.000"));
+        assert_eq!(get("VICTORY_BORDERLESS"), Some("1"));
+        assert_eq!(get("VICTORY_AMBIENT_WINDOW_AIR"), Some("1"));
     }
 
     #[test]

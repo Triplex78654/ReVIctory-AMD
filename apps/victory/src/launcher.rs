@@ -877,6 +877,14 @@ fn kept() -> Choices {
     let active_gpu = selected_gpu(&saved_adapter);
     let vendor = active_gpu.as_ref().map(|g| g.vendor);
     let mut c = Choices::read_for(&own, &read("overlay.txt"), vendor);
+    // First run on a mid-range AMD card: start from settings fitted to it.
+    if own.trim().is_empty()
+        && active_gpu.as_ref().is_some_and(|g| {
+            g.vendor == victory_shader::emit::host::GpuVendor::Amd && g.vram_mb > 0 && g.vram_mb <= 12 * 1024 + 512
+        })
+    {
+        c.fit_mid_amd();
+    }
     // If the saved adapter is no longer installed (e.g. a second GPU was
     // removed), clear `c.adapter` so we never pass a stale VICTORY_D3D12_ADAPTER
     // that fails D3D12CreateDevice, and sync vendor-specific flags cleanly.

@@ -99,8 +99,8 @@ const FAINT: u32 = 0x5c6475;
 const INK_DARK: u32 = 0x0b0c0f;
 
 // Disciplined Vice Amber accent & semantic status colors.
-const ACCENT: u32 = 0xf0b23a;
-const ACCENT_HOT: u32 = 0xf7c35c;
+const ACCENT: u32 = 0xe8323e;
+const ACCENT_HOT: u32 = 0xff5a64;
 const GOOD: u32 = 0x4bc27b;
 const AMBER: u32 = 0xf0b23a;
 const CLOSE_HOT: u32 = 0xb8323c;
@@ -1047,8 +1047,9 @@ fn draw_top_bar(c: &Canvas, s: &State) {
 
     // Top-left 3px amber brand mark + crisp wide-tracked wordmark + version.
     c.fill_rect_argb([18, 15, 3, 16], 0xff00_0000 | ACCENT);
-    c.text("REVICTORY", [30, 0, 102, TOP_H], 13, 700, INK, LINE);
-    c.text(concat!("v", env!("CARGO_PKG_VERSION")), [130, 1, 52, TOP_H], 10, 600, FAINT, LINE);
+    c.text("REVICTORY", [30, 0, 82, TOP_H], 13, 700, INK, LINE);
+    c.text("AMD", [110, 0, 32, TOP_H], 13, 800, ACCENT, LINE);
+    c.text(concat!("v", env!("CARGO_PKG_VERSION")), [146, 1, 44, TOP_H], 10, 600, FAINT, LINE);
     c.line_argb(192, 0, 192, TOP_H, 1.0, HAIRLINE_SOFT_ARGB);
 
     // Top-right flat hairline-bounded GPU status readout (clickable on multi-GPU PCs).
@@ -1275,6 +1276,29 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
     c.text(&detail, [area[0] + 18, area[1] + 34, area[2] - 26, 20], 11, 400, detail_col, LINE);
 }
 
+/// This PC and what a run gets, as "RX 6750 XT · 12 GB · SERIES S · FSR 4 QUALITY · 1920×1080".
+fn machine_line(s: &State) -> String {
+    let c = &s.choices;
+    let mut parts = Vec::new();
+    if let Some(g) = &s.gpu {
+        parts.push(g.short_name());
+        if g.vram_mb > 0 {
+            parts.push(format!("{} GB", (g.vram_mb + 512) / 1024));
+        }
+    }
+    parts.push(if c.series_s { "SERIES S" } else { "SERIES X" }.into());
+    parts.push(if c.fsr == 0 {
+        "GAME UPSCALER".into()
+    } else {
+        let engine = if c.dlss { "DLSS" } else if c.fsr4 { "FSR 4" } else { "FSR 3.1" };
+        let tier = PROFILES[c.fsr.min(PROFILES.len() - 1)].1.split(' ').next().unwrap_or("");
+        format!("{engine} {tier}")
+    });
+    let (w, h) = c.effective_output();
+    parts.push(format!("{w}\u{00d7}{h}"));
+    parts.join("  \u{00b7}  ").to_uppercase()
+}
+
 fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
     // Balanced cinematic vignette over background.jpg so the centered emblem & skyline pop.
     let strip_y = 478;
@@ -1301,7 +1325,7 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
 
     // Centered ReVIctory emblem (`assets/logo.png`) + crisp centered subtitle underneath.
     let (draw_w, draw_h) = if a.logo_w > 0 && a.logo_h > 0 {
-        let w = 420i32;
+        let w = 360i32;
         let h = ((a.logo_h as f64 * w as f64) / a.logo_w as f64).round() as i32;
         (w, h)
     } else {
@@ -1313,16 +1337,11 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
     let ly = hero_top + ((hero_bot - hero_top) - draw_h) / 2;
     c.image(a.logo, [lx, ly, draw_w, draw_h]);
 
-    let target_name = if s.choices.series_s { "XBOX SERIES S" } else { "XBOX SERIES X" };
-    let subtitle = format!("{target_name}  \u{00b7}  DIRECT3D 12 RUNTIME  \u{00b7}  F1 OVERLAY & F3 TELEMETRY");
-    c.text(
-        &subtitle,
-        [80, ly + draw_h + 14, WIDTH - 160, 20],
-        11,
-        600,
-        SUBTEXT,
-        LINE | DT_CENTER,
-    );
+    // AMD edition tag, then this PC and what a run will get, in one line.
+    let tag = [(WIDTH - 132) / 2, ly + draw_h + 10, 132, 22];
+    c.fill_rect_argb(tag, 0xff00_0000 | ACCENT);
+    c.text("AMD EDITION", tag, 11, 800, 0xffffff, LINE | DT_CENTER);
+    c.text(&machine_line(s), [80, tag[1] + tag[3] + 10, WIDTH - 160, 20], 11, 600, SUBTEXT, LINE | DT_CENTER);
 
     // Full-width sharp hairline 4-column telemetry strip (`y = 478..572`, zero floating cards).
     let strip_h = DOCK_Y - strip_y;
