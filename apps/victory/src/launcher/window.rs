@@ -99,8 +99,9 @@ const FAINT: u32 = 0x5c6475;
 const INK_DARK: u32 = 0x0b0c0f;
 
 // Disciplined Vice Amber accent & semantic status colors.
-const ACCENT: u32 = 0xe8323e;
-const ACCENT_HOT: u32 = 0xff5a64;
+// TRIPLEX EDITION orange (`branding/make-logo.ps1`).
+const ACCENT: u32 = 0xff5a1f;
+const ACCENT_HOT: u32 = 0xff7a45;
 const GOOD: u32 = 0x4bc27b;
 const AMBER: u32 = 0xf0b23a;
 const CLOSE_HOT: u32 = 0xb8323c;
@@ -1047,8 +1048,8 @@ fn draw_top_bar(c: &Canvas, s: &State) {
 
     // Top-left 3px amber brand mark + crisp wide-tracked wordmark + version.
     c.fill_rect_argb([18, 15, 3, 16], 0xff00_0000 | ACCENT);
-    c.text("REVICTORY", [30, 0, 82, TOP_H], 13, 700, INK, LINE);
-    c.text("AMD", [110, 0, 32, TOP_H], 13, 800, ACCENT, LINE);
+    c.text("TRIPLEX", [30, 0, 66, TOP_H], 13, 800, INK, LINE);
+    c.text("EDITION", [94, 0, 50, TOP_H], 10, 800, ACCENT, LINE);
     c.text(concat!("v", env!("CARGO_PKG_VERSION")), [146, 1, 44, TOP_H], 10, 600, FAINT, LINE);
     c.line_argb(192, 0, 192, TOP_H, 1.0, HAIRLINE_SOFT_ARGB);
 
@@ -1323,7 +1324,7 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
         );
     }
 
-    // Centered ReVIctory emblem (`assets/logo.png`) + crisp centered subtitle underneath.
+    // Centered TRIPLEX EDITION emblem (`assets/logo.png`) + crisp centered subtitle underneath.
     let (draw_w, draw_h) = if a.logo_w > 0 && a.logo_h > 0 {
         let w = 360i32;
         let h = ((a.logo_h as f64 * w as f64) / a.logo_w as f64).round() as i32;
@@ -1337,10 +1338,10 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
     let ly = hero_top + ((hero_bot - hero_top) - draw_h) / 2;
     c.image(a.logo, [lx, ly, draw_w, draw_h]);
 
-    // AMD edition tag, then this PC and what a run will get, in one line.
-    let tag = [(WIDTH - 132) / 2, ly + draw_h + 10, 132, 22];
+    // Credit to the project it is built on, then this PC and what a run will get, in one line.
+    let tag = [(WIDTH - 180) / 2, ly + draw_h + 10, 180, 22];
     c.fill_rect_argb(tag, 0xff00_0000 | ACCENT);
-    c.text("AMD EDITION", tag, 11, 800, 0xffffff, LINE | DT_CENTER);
+    c.text("BASÉ SUR REVICTORY", tag, 11, 800, 0xffffff, LINE | DT_CENTER);
     c.text(&machine_line(s), [80, tag[1] + tag[3] + 10, WIDTH - 160, 20], 11, 600, SUBTEXT, LINE | DT_CENTER);
 
     // Full-width sharp hairline 4-column telemetry strip (`y = 478..572`, zero floating cards).
@@ -3764,7 +3765,7 @@ pub(super) fn run() -> Result<()> {
         let (w, h) = (px(WIDTH), px(HEIGHT));
         let x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;
         let y = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;
-        let name = wide("ReVIctory");
+        let name = wide("TRIPLEX EDITION (ReVIctory)");
         let window = CreateWindowExW(0, class.as_ptr(), name.as_ptr(), style, x, y, w, h, null_mut(), null_mut(), instance, null());
         anyhow::ensure!(!window.is_null(), "the launcher's window could not be made");
         if !icon_big.is_null() {

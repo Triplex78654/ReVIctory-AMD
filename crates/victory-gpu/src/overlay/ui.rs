@@ -70,11 +70,11 @@ const SUBTEXT: Color32 = Color32::from_rgb(196, 203, 216);
 const DIM: Color32 = Color32::from_rgb(138, 147, 166);
 const FAINT: Color32 = Color32::from_rgb(92, 100, 117);
 
-// Disciplined Vice Amber accent & semantic telemetry colors.
-const ROSE: Color32 = Color32::from_rgb(240, 178, 58);
-const ROSE_TEXT: Color32 = Color32::from_rgb(247, 195, 92);
-const ROSE_SOFT: Color32 = rgba(240, 178, 58, 34);
-const ROSE_BORDER: Color32 = rgba(240, 178, 58, 135);
+// TRIPLEX EDITION orange accent (`branding/make-logo.ps1`) & semantic telemetry colors.
+const ROSE: Color32 = Color32::from_rgb(255, 90, 31);
+const ROSE_TEXT: Color32 = Color32::from_rgb(255, 122, 69);
+const ROSE_SOFT: Color32 = rgba(255, 90, 31, 34);
+const ROSE_BORDER: Color32 = rgba(255, 90, 31, 135);
 const ORANGE: Color32 = Color32::from_rgb(235, 140, 62);
 const TEAL: Color32 = Color32::from_rgb(75, 194, 123);
 const TEAL_SOFT: Color32 = rgba(75, 194, 123, 32);
@@ -996,6 +996,17 @@ fn hud_frameless(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: boo
 
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 3.0;
+
+        // Brand row: the three slanted bars of the TRIPLEX EDITION logo, then the name.
+        let (r, _) = ui.allocate_exact_size(vec2(246.0, 16.0), Sense::hover());
+        let p = ui.painter();
+        for (i, alpha) in [0.45f32, 0.7, 1.0].into_iter().enumerate() {
+            let x = r.left() + i as f32 * 6.0;
+            let bar = vec![pos2(x + 3.0, r.top() + 2.0), pos2(x + 7.0, r.top() + 2.0), pos2(x + 4.0, r.bottom() - 2.0), pos2(x, r.bottom() - 2.0)];
+            p.add(egui::Shape::convex_polygon(bar, rgba_f(255, 90, 31, alpha), egui::Stroke::NONE));
+        }
+        let r_name = shadow_text(p, pos2(r.left() + 24.0, r.center().y), "TRIPLEX", FontId::monospace(11.0), TEXT, shadow_a);
+        shadow_text(p, pos2(r_name.right() + 5.0, r.center().y), "EDITION", FontId::monospace(9.0), ROSE_TEXT, shadow_a);
 
         // Row 1: Primary FPS + frametime + 1% low / real FPS with sharp 3px accent tick.
         let (r, _) = ui.allocate_exact_size(vec2(246.0, 26.0), Sense::hover());
