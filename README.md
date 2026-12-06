@@ -34,7 +34,7 @@ Même PC, même scène, rendu natif, **sans génération d'images**, moyenne de 
 | ReVIctory officiel (985d218) | 27,1 |
 | **TRIPLEX EDITION** | **28,6** (+5,5 %) |
 
-Ryzen 5 5600 · Radeon RX 6750 XT 12 Go · 64 Go · pilote AMD 26.11.2. Tes résultats
+Ryzen 7 5800X · Radeon RX 6750 XT 12 Go · 64 Go · pilote AMD 26.11.2. Tes résultats
 dépendront de ta machine.
 
 ## Installation
