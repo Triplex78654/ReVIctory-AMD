@@ -1,4 +1,72 @@
 <p align="center">
+  <img src="https://github.com/Triplex78654/ReVIctory-AMD/releases/download/v0.6.0-triplex.1/triplex-launcher.png" alt="TRIPLEX EDITION — launcher cockpit" width="880" />
+</p>
+
+<h1 align="center">/// TRIPLEX EDITION</h1>
+
+<p align="center">
+  <b>Fork AMD de <a href="https://github.com/ReTerryDavis/ReVIctory">ReVIctory</a></b> · launcher « cockpit » · optimisé et mesuré sur Radeon<br/>
+  <a href="https://github.com/Triplex78654/ReVIctory-AMD/releases/latest"><b>⬇ Télécharger la dernière version</b></a>
+  &nbsp;·&nbsp; <a href="#english">English</a>
+</p>
+
+> **Avertissement légal :** ce dépôt ne contient **aucun fichier du jeu**, aucun code
+> propriétaire, aucune clé ni outil de contournement. Il te faut ta propre copie
+> obtenue légalement. Projet indépendant, sans lien avec un constructeur, un studio
+> ou un éditeur.
+
+## Pourquoi TRIPLEX EDITION
+
+- **Un launcher en tableau de bord de voiture.** Vue pare-brise sur une route au coucher
+  du soleil (ou ta propre image), compteur des fps de ta dernière session avec une zone
+  rouge à 30 fps, cadrans « 10 % les plus lents » et « pipelines prêts », autoradio pour
+  la sauvegarde et l'affichage, gros bouton **START ENGINE**.
+- **Plus rapide que l'officiel sur AMD**, grâce à des correctifs repris des PR ReVIctory
+  #142, #172 et #173, chacun testé en A/B.
+- **Un seul fichier.** `victory.exe` contient tout : launcher, FSR, overlay F1 / F3.
+
+## Mesures
+
+Même PC, même scène, rendu natif, **sans génération d'images**, moyenne de plusieurs passes :
+
+| Version | fps |
+|---|---|
+| ReVIctory officiel (985d218) | 27,1 |
+| **TRIPLEX EDITION** | **28,6** (+5,5 %) |
+
+Ryzen 5 5600 · Radeon RX 6750 XT 12 Go · 64 Go · pilote AMD 26.11.2. Tes résultats
+dépendront de ta machine.
+
+## Installation
+
+1. Télécharge `victory.exe` depuis la [dernière release](https://github.com/Triplex78654/ReVIctory-AMD/releases/latest)
+   et vérifie-le avec `SHA256SUMS.txt` (`certutil -hashfile victory.exe SHA256`).
+2. Mets-le **dans le dossier de ton jeu**, à côté de son exécutable.
+3. Double-clique dessus. Windows 10 : accepte l'Agility SDK proposé. Fichier d'échange
+   sous 32 Go : clique sur le bandeau pour le régler.
+4. Clique sur **PRÉCHAUFFER** la première fois (quelques minutes), puis **START ENGINE**.
+
+En jeu : **F1** ouvre le menu, **F3** affiche ou cache les fps.
+
+## English
+
+**TRIPLEX EDITION** is an AMD-focused fork of [ReVIctory](https://github.com/ReTerryDavis/ReVIctory):
+a car-dashboard launcher (sunset windshield or your own picture, a speedometer of your last
+session's median fps with a red zone at 30, dials for the slowest 10% and ready pipelines,
+a round **START ENGINE** button) and performance fixes from ReVIctory PRs #142, #172, #173.
+Measured on the same PC and scene, native, no frame generation: official **27.1 fps** →
+TRIPLEX EDITION **28.6 fps** (+5.5%). Download `victory.exe` from the
+[latest release](https://github.com/Triplex78654/ReVIctory-AMD/releases/latest), drop it into
+your title folder, run it, click **WARM FIRST** once, then **START ENGINE**. No game files
+are included: you need your own lawfully obtained copy.
+
+Licence : GPL-3.0-or-later, comme ReVIctory. Tout le code source est dans ce dépôt.
+
+---
+
+# Documentation ReVIctory d'origine
+
+<p align="center">
   <img src=".github/assets/hero.svg" alt="ReVIctory — Native Windows x64 Compatibility Layer" width="880" />
 </p>
 
