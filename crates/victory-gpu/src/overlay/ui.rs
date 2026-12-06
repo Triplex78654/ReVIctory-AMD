@@ -54,30 +54,30 @@ const fn white_alpha(alpha: u8) -> Color32 {
 // ============================================================================
 // Tactical Slate Palette (matte obsidian + architectural hairlines + Vice Amber)
 // ============================================================================
-const GLASS_PANEL: Color32 = rgba(18, 21, 29, 236);
-const GLASS_PANEL_HOVER: Color32 = rgba(25, 29, 40, 245);
-const GLASS_WELL: Color32 = rgba(9, 10, 13, 244);
-const GLASS_POPUP: Color32 = rgba(13, 15, 20, 252);
-const HUD_SCRIM_DARK: Color32 = rgba(11, 12, 15, 238);
+const GLASS_PANEL: Color32 = rgba(29, 19, 40, 236);
+const GLASS_PANEL_HOVER: Color32 = rgba(39, 26, 53, 245);
+const GLASS_WELL: Color32 = rgba(12, 8, 18, 244);
+const GLASS_POPUP: Color32 = rgba(18, 11, 26, 252);
+const HUD_SCRIM_DARK: Color32 = rgba(12, 8, 18, 238);
 
-const BORDER_GLASS: Color32 = Color32::from_rgb(38, 44, 56);
-const BORDER_SUBTLE: Color32 = Color32::from_rgb(28, 32, 42);
-const BORDER_HOVER: Color32 = Color32::from_rgb(56, 64, 82);
+const BORDER_GLASS: Color32 = Color32::from_rgb(58, 42, 76);
+const BORDER_SUBTLE: Color32 = Color32::from_rgb(44, 31, 58);
+const BORDER_HOVER: Color32 = Color32::from_rgb(90, 68, 112);
 
-const INK_DARK: Color32 = Color32::from_rgb(11, 12, 15);
-const TEXT: Color32 = Color32::from_rgb(238, 241, 246);
-const SUBTEXT: Color32 = Color32::from_rgb(196, 203, 216);
-const DIM: Color32 = Color32::from_rgb(138, 147, 166);
-const FAINT: Color32 = Color32::from_rgb(92, 100, 117);
+const INK_DARK: Color32 = Color32::from_rgb(20, 7, 15);
+const TEXT: Color32 = Color32::from_rgb(244, 238, 252);
+const SUBTEXT: Color32 = Color32::from_rgb(214, 202, 230);
+const DIM: Color32 = Color32::from_rgb(160, 144, 184);
+const FAINT: Color32 = Color32::from_rgb(102, 88, 124);
 
 // TRIPLEX EDITION orange accent (`branding/make-logo.ps1`) & semantic telemetry colors.
-const ROSE: Color32 = Color32::from_rgb(255, 90, 31);
-const ROSE_TEXT: Color32 = Color32::from_rgb(255, 122, 69);
-const ROSE_SOFT: Color32 = rgba(255, 90, 31, 34);
-const ROSE_BORDER: Color32 = rgba(255, 90, 31, 135);
-const ORANGE: Color32 = Color32::from_rgb(235, 140, 62);
-const TEAL: Color32 = Color32::from_rgb(75, 194, 123);
-const TEAL_SOFT: Color32 = rgba(75, 194, 123, 32);
+const ROSE: Color32 = Color32::from_rgb(255, 111, 168);
+const ROSE_TEXT: Color32 = Color32::from_rgb(255, 147, 190);
+const ROSE_SOFT: Color32 = rgba(255, 111, 168, 34);
+const ROSE_BORDER: Color32 = rgba(255, 111, 168, 135);
+const ORANGE: Color32 = Color32::from_rgb(255, 154, 60);
+const TEAL: Color32 = Color32::from_rgb(94, 240, 208);
+const TEAL_SOFT: Color32 = rgba(94, 240, 208, 32);
 const AMBER: Color32 = Color32::from_rgb(240, 178, 58);
 const BAD: Color32 = Color32::from_rgb(217, 76, 87);
 const BLUE_ACCENT: Color32 = Color32::from_rgb(111, 168, 232);
@@ -983,6 +983,30 @@ fn shadow_text(painter: &egui::Painter, pos: Pos2, text: &str, font: FontId, col
     painter.text(pos, Align2::LEFT_CENTER, text, font, color)
 }
 
+/// The HUD dial reads to this fps, end to end.
+const HUD_DIAL_FPS: f64 = 40.0;
+/// Where the dial's red zone starts: the target.
+const HUD_TARGET_FPS: f64 = 30.0;
+
+/// Points along the circle at `c` of radius `r`, `from` to `to` degrees
+/// clockwise from 3 o'clock.
+fn arc_points(c: Pos2, r: f32, from: f32, to: f32) -> Vec<Pos2> {
+    let steps = ((to - from).abs() / 6.0).ceil().max(2.0) as usize;
+    (0..=steps)
+        .map(|i| {
+            let a = (from + (to - from) * i as f32 / steps as f32).to_radians();
+            pos2(c.x + r * a.cos(), c.y + r * a.sin())
+        })
+        .collect()
+}
+
+/// An arc with a soft shadow under it, readable over bright scenes.
+#[allow(clippy::too_many_arguments)]
+fn hud_arc(p: &egui::Painter, c: Pos2, r: f32, from: f32, to: f32, width: f32, col: Color32, shadow_a: f32) {
+    p.add(egui::Shape::line(arc_points(c + vec2(0.0, 1.2), r, from, to), Stroke::new(width + 2.0, rgba_f(0, 0, 0, shadow_a * 0.55))));
+    p.add(egui::Shape::line(arc_points(c, r, from, to), Stroke::new(width, col)));
+}
+
 /// Layout D (default): Frameless — zero box/border/background, sharp left
 /// accent ticks, crisp shadowed monospace telemetry, and unframed amber sparkline.
 fn hud_frameless(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: bool, show_cpu_ram: bool, show_dev: bool) {
@@ -997,36 +1021,42 @@ fn hud_frameless(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: boo
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 3.0;
 
-        // Brand row: the three slanted bars of the TRIPLEX EDITION logo, then the name.
-        let (r, _) = ui.allocate_exact_size(vec2(246.0, 16.0), Sense::hover());
+        // The dial: fps on a 0-40 half circle, a red zone from the 30 fps
+        // target, and the brand and readings beside it.
+        let (r, _) = ui.allocate_exact_size(vec2(246.0, 48.0), Sense::hover());
         let p = ui.painter();
-        for (i, alpha) in [0.45f32, 0.7, 1.0].into_iter().enumerate() {
-            let x = r.left() + i as f32 * 6.0;
-            let bar = vec![pos2(x + 3.0, r.top() + 2.0), pos2(x + 7.0, r.top() + 2.0), pos2(x + 4.0, r.bottom() - 2.0), pos2(x, r.bottom() - 2.0)];
-            p.add(egui::Shape::convex_polygon(bar, rgba_f(255, 90, 31, alpha), egui::Stroke::NONE));
+        let c = pos2(r.left() + 30.0, r.bottom() - 6.0);
+        let rad = 25.0;
+        hud_arc(p, c, rad, 180.0, 360.0, 5.0, rgba_f(44, 31, 58, 0.85), shadow_a);
+        let share = (fps / HUD_DIAL_FPS).clamp(0.0, 1.0) as f32;
+        if share > 0.0 {
+            hud_arc(p, c, rad, 180.0, 180.0 + 180.0 * share, 5.0, fps_col, shadow_a);
         }
-        let r_name = shadow_text(p, pos2(r.left() + 24.0, r.center().y), "TRIPLEX", FontId::monospace(11.0), TEXT, shadow_a);
-        shadow_text(p, pos2(r_name.right() + 5.0, r.center().y), "EDITION", FontId::monospace(9.0), ROSE_TEXT, shadow_a);
+        let red_from = 180.0 + 180.0 * (HUD_TARGET_FPS / HUD_DIAL_FPS) as f32;
+        hud_arc(p, c, rad + 5.0, red_from, 360.0, 1.5, BAD, shadow_a);
+        let a = (180.0 + 180.0 * share).to_radians();
+        let tip = c + vec2((rad - 7.0) * a.cos(), (rad - 7.0) * a.sin());
+        p.line_segment([c + vec2(0.0, 1.0), tip + vec2(0.0, 1.0)], Stroke::new(3.0_f32, rgba_f(0, 0, 0, shadow_a * 0.6)));
+        p.line_segment([c, tip], Stroke::new(2.0_f32, TEXT));
+        p.circle_filled(c, 2.5, TEXT);
 
-        // Row 1: Primary FPS + frametime + 1% low / real FPS with sharp 3px accent tick.
-        let (r, _) = ui.allocate_exact_size(vec2(246.0, 26.0), Sense::hover());
-        let p = ui.painter();
-        p.rect_filled(Rect::from_min_size(pos2(r.left(), r.top() + 2.0), vec2(3.0, r.height() - 4.0)), 0.0, ROSE);
-        let cy = r.center().y;
-        let mut x = r.left() + 10.0;
-        let fps_str = format!("{fps:.0}");
-        let r_fps = shadow_text(p, pos2(x, cy), &fps_str, FontId::monospace(23.0), fps_col, shadow_a);
-        x = r_fps.right() + 5.0;
-        let r_unit = shadow_text(p, pos2(x, cy + 2.0), "FPS", FontId::monospace(10.5), ROSE_TEXT, shadow_a);
-        x = r_unit.right() + 9.0;
-        let ms_str = format!("{:.1} ms", stats.frame_ms);
-        let r_ms = shadow_text(p, pos2(x, cy + 1.0), &ms_str, FontId::monospace(12.0), TEXT, shadow_a);
-        x = r_ms.right() + 7.0;
+        let x = r.left() + 66.0;
+        for (i, alpha) in [0.45f32, 0.7, 1.0].into_iter().enumerate() {
+            let bx = x + i as f32 * 5.0;
+            let (top, bottom) = (r.top() + 3.0, r.top() + 12.0);
+            let bar = vec![pos2(bx + 3.0, top), pos2(bx + 6.0, top), pos2(bx + 3.0, bottom), pos2(bx, bottom)];
+            p.add(egui::Shape::convex_polygon(bar, rgba_f(255, 111, 168, alpha), egui::Stroke::NONE));
+        }
+        shadow_text(p, pos2(x + 20.0, r.top() + 7.5), "TRIPLEX", FontId::monospace(10.0), ROSE_TEXT, shadow_a);
+        let cy = r.top() + 27.0;
+        let r_fps = shadow_text(p, pos2(x, cy), &format!("{fps:.0}"), FontId::monospace(23.0), fps_col, shadow_a);
+        let r_unit = shadow_text(p, pos2(r_fps.right() + 4.0, cy + 2.0), "FPS", FontId::monospace(10.5), ROSE_TEXT, shadow_a);
+        shadow_text(p, pos2(r_unit.right() + 9.0, cy + 1.0), &format!("{:.1} ms", stats.frame_ms), FontId::monospace(12.0), TEXT, shadow_a);
         let sub = match real {
-            Some(ref r_txt) => format!("· {r_txt}"),
-            None => format!("· 1% {:.0}", stats.low1_fps),
+            Some(ref r_txt) => r_txt.clone(),
+            None => format!("1% low {:.0}", stats.low1_fps),
         };
-        shadow_text(p, pos2(x, cy + 1.5), &sub, FontId::monospace(10.5), SUBTEXT, shadow_a);
+        shadow_text(p, pos2(x, r.bottom() - 4.0), &sub, FontId::monospace(10.5), SUBTEXT, shadow_a);
 
         // Optional inline frameless sparkline.
         if show_graph {
