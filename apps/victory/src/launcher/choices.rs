@@ -172,6 +172,8 @@ pub(super) struct Choices {
     pub save_profile: String,
     /// `NAME=value` settings with `;` between them, over all others.
     pub extra: String,
+    /// The player's own picture behind the Play screen (`""` = the drawn sunset).
+    pub background: String,
 }
 
 pub(super) const PROFILES: [(&str, &str); 6] = [
@@ -272,6 +274,7 @@ impl Default for Choices {
             phone_youtube: false,
             save_profile: String::new(),
             extra: String::new(),
+            background: String::new(),
         }
     }
 }
@@ -400,6 +403,7 @@ impl Choices {
         let on = |key: &str, unset: bool| own.get(key).map_or(unset, |v| v == "1");
         c.exe = own.get("exe").cloned().unwrap_or_default();
         c.extra = own.get("extra").cloned().unwrap_or_default();
+        c.background = own.get("background").cloned().unwrap_or_default();
         c.dlss = on("dlss", c.dlss);
         c.framegen_3 = on("framegen_3", c.framegen_3);
         if let Some(v) = own.get("dlss_fg").and_then(|v| v.parse::<u8>().ok()) {
@@ -492,6 +496,7 @@ impl Choices {
             ("phone_youtube", bit(self.phone_youtube)),
             ("save_profile", self.save_profile.as_str()),
             ("extra", self.extra.as_str()),
+            ("background", self.background.as_str()),
         ];
         all.iter().map(|(k, v)| format!("{k}={}\n", v.replace(['\r', '\n'], " "))).collect()
     }
@@ -729,6 +734,7 @@ mod tests {
             phone_youtube: true,
             save_profile: "Testing".into(),
             extra: "VICTORY_A=1; VICTORY_B=2=3".into(),
+            background: r"C:\Pictures\sunset.jpg".into(),
         };
         let menu = c.menu("cheats=1\nfsr_profile=quality\n");
         assert!(menu.contains("cheats=1\n"), "the menu's other settings stay: {menu}");

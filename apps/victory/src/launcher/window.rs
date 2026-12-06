@@ -1,14 +1,11 @@
-//! The launcher's window, drawn by us (GDI+ for artwork, sharp matte Tactical
-//! Slate panels, dropdown popups, and vector shapes; GDI for ClearType text).
+//! The launcher's window, drawn by us (GDI+ for shapes, GDI for ClearType text).
 //!
-//! Designed in the **Tactical Slate** aesthetic matching the in-game F1 & F3
-//! overlays: matte obsidian surfaces, architectural `1px` hairlines, sharp
-//! `2px` geometry, and disciplined Amber accents — full-bleed
-//! waterfront artwork with the embedded ReVIctory emblem on Play, a 4-column
-//! hairline telemetry strip + command bar, structured single-column AAA
-//! Settings with inline descriptions, and a dedicated Save Profiles manager.
+//! The Play screen is a car's dashboard on a night drive: a road at sunset
+//! (or the player's own picture), and three dials read from the last play
+//! log and the cache: the slowest 10% of frames, the median fps against the
+//! 30 fps red zone, and how many used pipelines are ready. Settings and the
+//! Save Profiles manager share its violet and pink palette.
 
-use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -32,7 +29,7 @@ use windows_sys::Win32::UI::HiDpi::{
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     EnableWindow, ReleaseCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_ESCAPE, VK_RETURN,
 };
-use windows_sys::Win32::UI::Shell::{SHCreateMemStream, ShellExecuteW};
+use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::agility::{self, PromptChoice};
@@ -83,45 +80,41 @@ const TOP_H: i32 = 46;
 const DOCK_Y: i32 = 572;
 const DOCK_H: i32 = HEIGHT - DOCK_Y;
 
-// Embedded waterfront background and ReVIctory emblem.
-const BACKGROUND_BYTES: &[u8] = include_bytes!("../../assets/background.jpg");
-const LOGO_BYTES: &[u8] = include_bytes!("../../assets/logo.png");
+// Cockpit palette: a night drive at sunset (violet night, pink accent,
+// turquoise for what is ready). 0xRRGGBB for GDI text; 0xAARRGGBB for GDI+.
+const NIGHT_RGB: u32 = 0x0c0812;
+const STAGE_RGB: u32 = 0x120b1a;
+const FIELD_RGB: u32 = 0x160e20;
+const INK: u32 = 0xf4eefc;
+const SUBTEXT: u32 = 0xc4b6d6;
+const DIM: u32 = 0x8f80a6;
+const FAINT: u32 = 0x66587c;
+const INK_DARK: u32 = 0x14070f;
 
-// Tactical Slate palette (matched to the in-game F1 & F3 overlays).
-// 0xRRGGBB for GDI text; 0xAARRGGBB for GDI+ fills & hairlines.
-const NIGHT_RGB: u32 = 0x0b0c0f;
-const STAGE_RGB: u32 = 0x0e1014;
-const FIELD_RGB: u32 = 0x101319;
-const INK: u32 = 0xeef1f6;
-const SUBTEXT: u32 = 0xaeb7c6;
-const DIM: u32 = 0x7c8696;
-const FAINT: u32 = 0x5c6475;
-const INK_DARK: u32 = 0x0b0c0f;
-
-// Disciplined Vice Amber accent & semantic status colors.
-// TRIPLEX EDITION orange (`branding/make-logo.ps1`).
-const ACCENT: u32 = 0xff5a1f;
-const ACCENT_HOT: u32 = 0xff7a45;
-const GOOD: u32 = 0x4bc27b;
-const AMBER: u32 = 0xf0b23a;
+const ACCENT: u32 = 0xff6fa8;
+const ACCENT_HOT: u32 = 0xff93be;
+const GOOD: u32 = 0x5ef0d0;
+const AMBER: u32 = 0xff9a3c;
 const CLOSE_HOT: u32 = 0xb8323c;
-const DANGER_FG: u32 = 0xe05b66;
+const DANGER_FG: u32 = 0xff5b6e;
 const AMD_RED: u32 = 0xe35461;
 const NVIDIA_GREEN: u32 = 0x5cc96e;
 const INTEL_BLUE: u32 = 0x5ca8f0;
+/// The speedometer's red zone, from the 30 fps target up.
+const REDLINE: u32 = 0xff3b3b;
 
-const TOP_BAR_ARGB: u32 = 0xff0b0c0f;
-const DOCK_BAR_ARGB: u32 = 0xff0b0c0f;
-const STAGE_BG_ARGB: u32 = 0xff0e1014;
-const SIDEBAR_BG_ARGB: u32 = 0xff0b0c0f;
-const PANEL_BG_ARGB: u32 = 0xff13161d;
-const PANEL_HOVER_ARGB: u32 = 0xff191d27;
-const INPUT_BG_ARGB: u32 = 0xff101319;
-const DROPDOWN_BG_ARGB: u32 = 0xf8101319;
-const HAIRLINE_ARGB: u32 = 0xff22252d;
-const HAIRLINE_SOFT_ARGB: u32 = 0xff1b1e26;
-const BORDER_CRISP_ARGB: u32 = 0xff2e3442;
-const BORDER_HOT_ARGB: u32 = 0xff4c5569;
+const TOP_BAR_ARGB: u32 = 0xff0c0812;
+const DOCK_BAR_ARGB: u32 = 0xff0c0812;
+const STAGE_BG_ARGB: u32 = 0xff120b1a;
+const SIDEBAR_BG_ARGB: u32 = 0xff0c0812;
+const PANEL_BG_ARGB: u32 = 0xff1d1328;
+const PANEL_HOVER_ARGB: u32 = 0xff271a35;
+const INPUT_BG_ARGB: u32 = 0xff160e20;
+const DROPDOWN_BG_ARGB: u32 = 0xf8160e20;
+const HAIRLINE_ARGB: u32 = 0xff2c1f3a;
+const HAIRLINE_SOFT_ARGB: u32 = 0xff22182e;
+const BORDER_CRISP_ARGB: u32 = 0xff3a2a4c;
+const BORDER_HOT_ARGB: u32 = 0xff5a4470;
 
 // Profiles list geometry inside Tab::Profiles.
 const PROF_LIST_X: i32 = 76;
@@ -190,6 +183,7 @@ enum What {
     HomeHealthCard,
     HomeStatusArea,
     HomePlay,
+    HomeBackground,
     // Shared Settings/Profiles bottom command bar
     DockStatusArea,
     DockPlay,
@@ -287,7 +281,7 @@ const fn button(what: What, scope: Scope, label: &'static str, at: [i32; 4], hel
     Widget { what, scope, kind: Kind::Button, label, help, at }
 }
 
-const WIDGETS: [Widget; 57] = [
+const WIDGETS: [Widget; 58] = [
     // --- Global top bar (46px high, sharp hairline-separated cells) ---
     Widget { what: What::TabPlay, scope: Scope::Global, kind: Kind::Tab, label: "PLAY", help: "Hero launch hub with quick profile switch, display summary, and launch controls.", at: [192, 0, 114, 46] },
     Widget { what: What::TabSettings, scope: Scope::Global, kind: Kind::Tab, label: "SETTINGS", help: "Display, upscaling, engine tuning, shader cache, and diagnostics.", at: [306, 0, 124, 46] },
@@ -296,12 +290,13 @@ const WIDGETS: [Widget; 57] = [
     Widget { what: What::Minimize, scope: Scope::Global, kind: Kind::WinBtn, label: "\u{2014}", help: "Minimize launcher.", at: [1064, 0, 44, 46] },
     Widget { what: What::Close, scope: Scope::Global, kind: Kind::WinBtn, label: "\u{2715}", help: "Save settings and close launcher.", at: [1108, 0, 44, 46] },
     // --- Play tab (Full-width hairline telemetry strip + bottom command bar) ---
-    Widget { what: What::HomeProfileManage, scope: Scope::Tab(Tab::Play), kind: Kind::HomeCardLink, label: "Save profile", help: "Click to open the Save Profiles manager.", at: [0, 478, 336, 36] },
-    Widget { what: What::HomeProfile, scope: Scope::Tab(Tab::Play), kind: Kind::CompactDropdown, label: "Save profile", help: "Switch active save profile right from Play (also switchable in-game via Account Picker Y).", at: [22, 518, 292, 34] },
-    Widget { what: What::HomeDisplayCard, scope: Scope::Tab(Tab::Play), kind: Kind::HomeCard, label: "Display & Upscaling", help: "Click to configure resolution, ultrawide, upscaling, frame generation, and frame cap.", at: [336, 478, 346, 94] },
-    Widget { what: What::HomeHealthCard, scope: Scope::Tab(Tab::Play), kind: Kind::HomeCard, label: "Shader & Pipeline Cache", help: "Click to inspect shader cache, game executable, or pagefile setup.", at: [682, 478, 280, 94] },
-    Widget { what: What::HomeStatusArea, scope: Scope::Tab(Tab::Play), kind: Kind::BottomLink, label: "System status", help: "Click to inspect Game & Cache or fix any pending setup alerts.", at: [24, 578, 850, 64] },
-    button(What::HomePlay, Scope::Tab(Tab::Play), "LAUNCH", [896, 587, 228, 46], "Starts the game once warm; when showing WARM FIRST, click to translate shaders and warm used pipelines."),
+    Widget { what: What::HomeProfileManage, scope: Scope::Tab(Tab::Play), kind: Kind::HomeCardLink, label: "Save profile", help: "Click to open the Save Profiles manager.", at: [150, 426, 88, 20] },
+    Widget { what: What::HomeProfile, scope: Scope::Tab(Tab::Play), kind: Kind::CompactDropdown, label: "Save profile", help: "Switch active save profile right from Play (also switchable in-game via Account Picker Y).", at: [30, 448, 208, 30] },
+    Widget { what: What::HomeDisplayCard, scope: Scope::Tab(Tab::Play), kind: Kind::HomeCard, label: "Display & Upscaling", help: "Click to configure resolution, ultrawide, upscaling, frame generation, and frame cap.", at: [18, 506, 232, 126] },
+    Widget { what: What::HomeHealthCard, scope: Scope::Tab(Tab::Play), kind: Kind::HomeCard, label: "Shader & Pipeline Cache", help: "Click to inspect shader cache, game executable, or pagefile setup.", at: [718, 458, 180, 124] },
+    Widget { what: What::HomeStatusArea, scope: Scope::Tab(Tab::Play), kind: Kind::BottomLink, label: "System status", help: "Click to inspect Game & Cache or fix any pending setup alerts.", at: [264, 584, 630, 60] },
+    button(What::HomePlay, Scope::Tab(Tab::Play), "LAUNCH", [956, 436, 160, 160], "Starts the game once warm; when showing WARM FIRST, click to translate shaders and warm used pipelines."),
+    button(What::HomeBackground, Scope::Tab(Tab::Play), "BACKGROUND IMAGE", [962, 60, 172, 30], "Pick a picture of your own for this screen (it stays on this PC). Cancel to go back to the sunset."),
     // --- Shared bottom command bar (Settings & Profiles) ---
     Widget { what: What::DockStatusArea, scope: Scope::Dock, kind: Kind::BottomLink, label: "System status", help: "Click to open Game & Cache or locate the game executable.", at: [24, 578, 850, 64] },
     button(What::DockPlay, Scope::Dock, "LAUNCH", [896, 587, 228, 46], "Starts the game once warm; when showing WARM FIRST, click to translate shaders and warm used pipelines."),
@@ -358,44 +353,58 @@ const WIDGETS: [Widget; 57] = [
 ];
 
 /// Decoded GDI+ bitmaps kept for the process's life.
-struct Assets {
-    background: usize,
-    logo: usize,
-    logo_w: u32,
-    logo_h: u32,
-}
+/// The player's own background picture (`background=` in the launcher's
+/// file), decoded once per path and kept while it stays the chosen one.
+static CUSTOM_BACKGROUND: Mutex<Option<(String, usize, u32, u32)>> = Mutex::new(None);
 
-static ASSETS: OnceLock<Assets> = OnceLock::new();
-
-fn decode_bitmap(bytes: &[u8]) -> (usize, u32, u32) {
-    // SAFETY: `SHCreateMemStream` copies `bytes` into an in-memory COM IStream;
-    // GDI+ decodes the image and takes its own ref if needed, then we release ours.
-    unsafe {
-        let stream = SHCreateMemStream(bytes.as_ptr(), bytes.len() as u32);
-        if stream.is_null() {
-            return (0, 0, 0);
+/// The bitmap and size of `path`, or `None` when unset or unreadable.
+fn custom_background(path: &str) -> Option<(usize, u32, u32)> {
+    if path.is_empty() {
+        return None;
+    }
+    let mut slot = CUSTOM_BACKGROUND.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.as_ref().is_none_or(|(p, ..)| p != path) {
+        if let Some((_, old, ..)) = slot.take()
+            && old != 0
+        {
+            // SAFETY: a bitmap of ours that nothing draws any more.
+            unsafe { GdipDisposeImage(old as *mut GpImage) };
         }
         let mut bmp: *mut GpBitmap = null_mut();
-        let ok = GdipCreateBitmapFromStream(stream, &mut bmp) == Ok && !bmp.is_null();
-        let vtbl = *(stream as *const *const *const c_void);
-        let release: unsafe extern "system" fn(*mut c_void) -> u32 = std::mem::transmute(*vtbl.add(2));
-        release(stream);
-        if !ok {
-            return (0, 0, 0);
-        }
         let (mut w, mut h) = (0u32, 0u32);
-        GdipGetImageWidth(bmp.cast(), &mut w);
-        GdipGetImageHeight(bmp.cast(), &mut h);
-        (bmp as usize, w, h)
+        // SAFETY: GDI+ decodes the file into a bitmap of ours; `wide` is NUL-terminated.
+        let ok = unsafe {
+            GdipCreateBitmapFromFile(wide(path).as_ptr(), &mut bmp) == Ok
+                && !bmp.is_null()
+                && GdipGetImageWidth(bmp.cast(), &mut w) == Ok
+                && GdipGetImageHeight(bmp.cast(), &mut h) == Ok
+                && w > 0
+                && h > 0
+        };
+        if !ok && !bmp.is_null() {
+            // SAFETY: the half-made bitmap of ours above.
+            unsafe { GdipDisposeImage(bmp.cast()) };
+        }
+        *slot = Some((path.to_owned(), if ok { bmp as usize } else { 0 }, w, h));
     }
+    slot.as_ref().filter(|(_, b, ..)| *b != 0).map(|&(_, b, w, h)| (b, w, h))
 }
 
-fn assets() -> &'static Assets {
-    ASSETS.get_or_init(|| {
-        let (background, _, _) = decode_bitmap(BACKGROUND_BYTES);
-        let (logo, logo_w, logo_h) = decode_bitmap(LOGO_BYTES);
-        Assets { background, logo, logo_w, logo_h }
-    })
+/// The last play session's fps summary, read from its log once and again
+/// after each game (`None` inside: no log with enough play).
+static LAST_RUN: Mutex<Option<Option<super::last_run::RunSummary>>> = Mutex::new(None);
+
+fn read_last_run() -> Option<super::last_run::RunSummary> {
+    home()
+        .ok()
+        .and_then(|h| super::last_run::newest_play_log(&h.join("logs")))
+        .and_then(|log| super::last_run::summarize_file(&log))
+        // Fewer windows (about a minute of play) are too little to judge by.
+        .filter(|s| s.windows >= 12)
+}
+
+fn last_run() -> Option<super::last_run::RunSummary> {
+    *LAST_RUN.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(read_last_run)
 }
 
 #[derive(Clone, Debug)]
@@ -966,15 +975,70 @@ impl Canvas {
         }
     }
 
-    fn triangle_argb(&self, pts: [(f32, f32); 3], argb: u32) {
+    fn polygon_argb(&self, pts: &[(f32, f32)], argb: u32) {
         let scale = DPI.load(Ordering::Relaxed) as f32 / 96.0;
-        let poly = pts.map(|(x, y)| PointF { X: x * scale, Y: y * scale });
+        let poly: Vec<PointF> = pts.iter().map(|&(x, y)| PointF { X: x * scale, Y: y * scale }).collect();
         let mut brush = null_mut();
-        // SAFETY: 3-point polygon on a live canvas.
+        // SAFETY: a polygon of `poly.len()` points on a live canvas.
         unsafe {
             GdipCreateSolidFill(argb, &mut brush);
-            GdipFillPolygon(self.graphics, brush.cast(), poly.as_ptr(), 3, FillModeAlternate);
+            GdipFillPolygon(self.graphics, brush.cast(), poly.as_ptr(), poly.len() as i32, FillModeAlternate);
             GdipDeleteBrush(brush.cast());
+        }
+    }
+
+    /// An arc of the circle at `(cx, cy)` of radius `r`; angles in degrees,
+    /// clockwise from 3 o'clock (so a gauge's top half is `180, 180`).
+    fn arc_argb(&self, (cx, cy): (f32, f32), r: f32, start: f32, sweep: f32, width: f32, argb: u32) {
+        let scale = DPI.load(Ordering::Relaxed) as f32 / 96.0;
+        let mut pen = null_mut();
+        // SAFETY: a pen of ours on a live canvas.
+        unsafe {
+            GdipCreatePen1(argb, width * scale, UnitPixel, &mut pen);
+            GdipDrawArc(self.graphics, pen, (cx - r) * scale, (cy - r) * scale, 2.0 * r * scale, 2.0 * r * scale, start, sweep);
+            GdipDeletePen(pen);
+        }
+    }
+
+    /// A disc filled with a vertical gradient, `top` to `bottom`.
+    fn disc_v_argb(&self, (cx, cy): (f32, f32), r: f32, top: u32, bottom: u32) {
+        let scale = DPI.load(Ordering::Relaxed) as f32 / 96.0;
+        let (x, y, d) = ((cx - r) * scale, (cy - r) * scale, 2.0 * r * scale);
+        let (from, to) = (PointF { X: x, Y: y - 0.5 }, PointF { X: x, Y: y + d + 0.5 });
+        let mut brush = null_mut();
+        // SAFETY: a brush of ours on a live canvas.
+        unsafe {
+            GdipCreateLineBrush(&from, &to, top, bottom, WrapModeTileFlipXY, &mut brush);
+            GdipFillEllipse(self.graphics, brush.cast(), x, y, d, d);
+            GdipDeleteBrush(brush.cast());
+        }
+    }
+
+    /// `bitmap` (`w`x`h`) cropped to fill `at` without stretching.
+    fn cover(&self, bitmap: usize, (w, h): (u32, u32), at: [i32; 4]) {
+        let [x, y, aw, ah] = at.map(px);
+        let (iw, ih) = (w as f64, h as f64);
+        let fit = (aw as f64 / iw).max(ah as f64 / ih);
+        let (sw, sh) = (aw as f64 / fit, ah as f64 / fit);
+        let (sx, sy) = ((iw - sw) / 2.0, (ih - sh) / 2.0);
+        // SAFETY: a live bitmap of ours drawn onto a live canvas.
+        unsafe {
+            GdipDrawImageRectRectI(
+                self.graphics,
+                bitmap as *mut GpImage,
+                x,
+                y,
+                aw,
+                ah,
+                sx as i32,
+                sy as i32,
+                sw as i32,
+                sh as i32,
+                UnitPixel,
+                null(),
+                0,
+                null_mut(),
+            );
         }
     }
 
@@ -984,25 +1048,24 @@ impl Canvas {
         self.stroke_round_argb(at, 2, 1.0, border);
     }
 
-    fn image(&self, bitmap: usize, at: [i32; 4]) {
-        if bitmap == 0 {
-            return;
-        }
-        let [x, y, w, h] = at.map(px);
-        // SAFETY: valid process-lifetime GpBitmap drawn onto a live GpGraphics.
-        unsafe {
-            GdipDrawImageRectI(self.graphics, bitmap as *mut GpImage, x, y, w, h);
-        }
+    fn text(&self, text: &str, at: [i32; 4], size: i32, weight: i32, rgb: u32, format: DRAW_TEXT_FORMAT) {
+        self.text_in("Segoe UI", text, at, size, weight, rgb, format);
     }
 
-    fn text(&self, text: &str, at: [i32; 4], size: i32, weight: i32, rgb: u32, format: DRAW_TEXT_FORMAT) {
+    /// The cockpit's condensed lettering (Bahnschrift ships with Windows 10 and 11).
+    fn display(&self, text: &str, at: [i32; 4], size: i32, rgb: u32, format: DRAW_TEXT_FORMAT) {
+        self.text_in("Bahnschrift SemiBold Condensed", text, at, size, 600, rgb, format);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn text_in(&self, face: &str, text: &str, at: [i32; 4], size: i32, weight: i32, rgb: u32, format: DRAW_TEXT_FORMAT) {
         let [x, y, w, h] = at.map(px);
         let mut rect = RECT { left: x, top: y, right: x + w, bottom: y + h };
         let mut line = wide(&super::fr::tr(text));
         line.pop();
         // SAFETY: a font of ours, restored and deleted; `line` has `line.len()` UTF-16 units.
         unsafe {
-            let font = CreateFontW(-px(size), 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 5, 0, wide("Segoe UI").as_ptr());
+            let font = CreateFontW(-px(size), 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 5, 0, wide(face).as_ptr());
             let old = SelectObject(self.dc, font);
             SetTextColor(self.dc, colour(rgb));
             DrawTextW(self.dc, line.as_mut_ptr(), line.len() as i32, &mut rect, format | DT_NOPREFIX);
@@ -1122,6 +1185,18 @@ fn draw_play_button(c: &Canvas, s: &State, idx: usize, w: &Widget) {
     let exe_ok = Path::new(&s.choices.exe).is_file();
     let on = usable(w.what, &s.choices, s.cache, has_progress);
     let hot = on && s.hot == Some(idx);
+    // On Play the button is the dashboard's round ignition; on the dock, a bar.
+    let round = w.what == What::HomePlay;
+    let panel = |fill: u32, border: u32| {
+        if round {
+            let r = w.at[2] as f32 / 2.0;
+            let centre = (w.at[0] as f32 + r, w.at[1] as f32 + r);
+            c.disc_v_argb(centre, r, fill, fill);
+            c.arc_argb(centre, r - 1.0, 0.0, 360.0, 2.0, border);
+        } else {
+            c.slate_panel(w.at, fill, border);
+        }
+    };
 
     if has_progress {
         let (fill, border, fg) = if hot {
@@ -1129,7 +1204,7 @@ fn draw_play_button(c: &Canvas, s: &State, idx: usize, w: &Widget) {
         } else {
             (0x2800_0000 | CLOSE_HOT, 0xff00_0000 | CLOSE_HOT, DANGER_FG)
         };
-        c.slate_panel(w.at, fill, border);
+        panel(fill, border);
         c.text("CANCEL", w.at, 14, 700, fg, LINE | DT_CENTER);
     } else if !exe_ok && !busy {
         let (fill, border, fg) = if hot {
@@ -1137,28 +1212,35 @@ fn draw_play_button(c: &Canvas, s: &State, idx: usize, w: &Widget) {
         } else {
             (0x2200_0000 | ACCENT, 0xff00_0000 | ACCENT, ACCENT)
         };
-        c.slate_panel(w.at, fill, border);
+        panel(fill, border);
         c.text("LOCATE GAME", w.at, 13, 700, fg, LINE | DT_CENTER);
     } else if on && matches!(s.cache, CacheHealth::Warm(_)) {
         let fill = if hot { ACCENT_HOT } else { ACCENT };
-        c.round_argb(w.at, 2, 0xff00_0000 | fill);
-        let tx = w.at[0] as f32 + 64.0;
-        let ty = w.at[1] as f32 + (w.at[3] as f32) * 0.5;
-        c.triangle_argb([(tx, ty - 6.0), (tx, ty + 6.0), (tx + 10.0, ty)], 0xff00_0000 | INK_DARK);
-        c.text("LAUNCH", [w.at[0] + 16, w.at[1], w.at[2] - 16, w.at[3]], 15, 800, INK_DARK, LINE | DT_CENTER);
+        if round {
+            let r = w.at[2] as f32 / 2.0;
+            let centre = (w.at[0] as f32 + r, w.at[1] as f32 + r);
+            c.arc_argb(centre, r + 4.0, 0.0, 360.0, 3.0, 0x80ff6fa8);
+            c.disc_v_argb(centre, r, 0xff00_0000 | fill, 0xff00_0000 | AMBER);
+            c.display("START", [w.at[0], w.at[1] + w.at[3] / 2 - 32, w.at[2], 32], 30, INK_DARK, LINE | DT_CENTER);
+            c.display("ENGINE", [w.at[0], w.at[1] + w.at[3] / 2, w.at[2], 32], 30, INK_DARK, LINE | DT_CENTER);
+        } else {
+            c.stroke_round_argb([w.at[0] - 3, w.at[1] - 3, w.at[2] + 6, w.at[3] + 6], 26, 2.0, 0x80ff6fa8);
+            c.round_argb(w.at, 23, 0xff00_0000 | fill);
+            c.display("START ENGINE", w.at, 24, INK_DARK, LINE | DT_CENTER);
+        }
     } else if on {
         let (fill, border, fg) = if hot {
             (0xff00_0000 | ACCENT_HOT, 0xff00_0000 | ACCENT_HOT, INK_DARK)
         } else {
             (0x2400_0000 | ACCENT, 0xff00_0000 | ACCENT, ACCENT)
         };
-        c.slate_panel(w.at, fill, border);
+        panel(fill, border);
         c.text("WARM FIRST", w.at, 13, 700, fg, LINE | DT_CENTER);
     } else if busy {
-        c.slate_panel(w.at, PANEL_BG_ARGB, HAIRLINE_ARGB);
+        panel(PANEL_BG_ARGB, HAIRLINE_ARGB);
         c.text("BUSY...", w.at, 13, 700, FAINT, LINE | DT_CENTER);
     } else {
-        c.slate_panel(w.at, PANEL_BG_ARGB, HAIRLINE_ARGB);
+        panel(PANEL_BG_ARGB, HAIRLINE_ARGB);
         c.text("CHECKING...", w.at, 13, 700, DIM, LINE | DT_CENTER);
     }
 }
@@ -1300,114 +1382,170 @@ fn machine_line(s: &State) -> String {
     parts.join("  \u{00b7}  ").to_uppercase()
 }
 
-fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
-    // Balanced cinematic vignette over background.jpg so the centered emblem & skyline pop.
-    let strip_y = 478;
-    c.fill_rect_argb([0, TOP_H, WIDTH, strip_y - TOP_H], 0x420b0c0f);
-    c.gradient_v_argb([0, TOP_H, WIDTH, 68], 0x700b0c0f, 0x000b0c0f);
-    c.gradient_v_argb([0, 300, WIDTH, strip_y - 300], 0x000b0c0f, 0xe80b0c0f);
+/// The road at sunset behind the dashboard, drawn when the player has not
+/// picked a picture of their own.
+fn draw_sunset(c: &Canvas, horizon: i32, bottom: i32) {
+    let (w, hz) = (WIDTH as f32, horizon as f32);
+    // Each band runs 2px into the next so no seam shows between them.
+    c.gradient_v_argb([0, TOP_H, WIDTH, horizon - 148 - TOP_H], 0xff0c0618, 0xff2a1050);
+    c.gradient_v_argb([0, horizon - 150, WIDTH, 92], 0xff2a1050, 0xff8a2a7a);
+    c.gradient_v_argb([0, horizon - 60, WIDTH, 60], 0xff8a2a7a, 0xffff6f6a);
+    for (x, y) in [(96, 78), (210, 120), (318, 70), (870, 96), (990, 64), (1086, 128), (720, 88)] {
+        c.fill_rect_argb([x, y, 2, 2], 0xb0f4eefc);
+    }
+    // The sun, cut by bands of sky as it sets.
+    let sun = (w / 2.0, hz - 8.0);
+    let sun_r = 104.0f32;
+    c.disc_v_argb(sun, sun_r, 0xfffff3a8, 0xffff4f7b);
+    for (i, band) in [4, 6, 8].iter().enumerate() {
+        let y = horizon - 52 + i as i32 * 16;
+        let dy = (y + band / 2) as f32 - sun.1;
+        let half = (sun_r * sun_r - dy * dy).max(0.0).sqrt() as i32 + 1;
+        c.fill_rect_argb([WIDTH / 2 - half, y, 2 * half, *band], 0xffd0486e);
+    }
+    // Distant hills and the city, then the ground.
+    c.polygon_argb(
+        &[(0.0, hz), (0.0, hz - 22.0), (140.0, hz - 40.0), (260.0, hz - 18.0), (380.0, hz - 30.0), (470.0, hz - 6.0), (470.0, hz)],
+        0xff1c0f2c,
+    );
+    let mut city = vec![(680.0, hz)];
+    for (x, h) in [(680.0, 26.0), (700.0, 48.0), (722.0, 34.0), (744.0, 70.0), (762.0, 40.0), (786.0, 58.0), (808.0, 30.0), (830.0, 44.0), (852.0, 20.0)] {
+        city.extend([(x, hz - h), (x + 20.0, hz - h)]);
+    }
+    city.push((872.0, hz));
+    c.polygon_argb(&city, 0xff1c0f2c);
+    c.fill_rect_argb([0, horizon, WIDTH, bottom - horizon], 0xff0c0812);
+    // A glowing grid on the ground, running to the vanishing point.
+    let depth = (bottom - horizon) as f32;
+    for i in 1..=9 {
+        let t = (i as f32 / 9.0).powi(2);
+        let y = horizon + (depth * t) as i32;
+        c.line_argb(0, y, WIDTH, y, 1.0, 0x40ff6fa8 + ((i as u32 * 6) << 24));
+    }
+    for i in -12..=12 {
+        let x = WIDTH / 2 + i * 110;
+        c.line_argb(WIDTH / 2 + i * 4, horizon, x, bottom, 1.0, 0x50ff6fa8);
+    }
+    // The road and its centre line, running to the horizon.
+    let road = [(w / 2.0 - 10.0, hz), (w / 2.0 + 10.0, hz), (w / 2.0 + 330.0, bottom as f32), (w / 2.0 - 330.0, bottom as f32)];
+    c.polygon_argb(&road, 0xff1a1124);
+    c.line_argb(WIDTH / 2 - 10, horizon, WIDTH / 2 - 330, bottom, 2.0, 0x90ff6fa8);
+    c.line_argb(WIDTH / 2 + 10, horizon, WIDTH / 2 + 330, bottom, 2.0, 0x90ff6fa8);
+    for t in [0.08f32, 0.2, 0.36, 0.58, 0.86] {
+        let (y0, y1) = (hz + depth * t, hz + depth * (t + 0.06 + t * 0.06));
+        c.line_argb(WIDTH / 2, y0 as i32, WIDTH / 2, y1 as i32, 1.0 + t * 4.0, 0xffffd27a);
+    }
+    // Two palms against the sky.
+    for (x, base, lean, size) in [(118.0f32, bottom as f32, 18.0f32, 1.0f32), (1024.0, bottom as f32 - 30.0, -14.0, 0.8)] {
+        let top = (x + lean, hz - 150.0 * size);
+        c.line_argb(x as i32, base as i32, (x + lean * 0.4) as i32, (hz - 40.0) as i32, 9.0 * size, 0xff0c0812);
+        c.line_argb((x + lean * 0.4) as i32, (hz - 40.0) as i32, top.0 as i32, top.1 as i32, 7.0 * size, 0xff0c0812);
+        for (dx, dy) in [(-86.0, 22.0), (-64.0, -20.0), (-20.0, -42.0), (30.0, -40.0), (74.0, -16.0), (90.0, 26.0)] {
+            c.line_argb(top.0 as i32, top.1 as i32, (top.0 + dx * size) as i32, (top.1 + dy * size) as i32, 6.0 * size, 0xff0c0812);
+        }
+    }
+}
 
-    // Optional compact NVIDIA WIP tactical notice bar centered near top.
-    let has_nv_banner = s.choices.nvidia || s.gpu.as_ref().is_some_and(|g| g.vendor.is_nvidia());
-    if has_nv_banner {
-        let bw = 412;
-        let banner = [(WIDTH - bw) / 2, 62, bw, 24];
-        c.slate_panel(banner, 0xe412151c, BORDER_CRISP_ARGB);
-        c.fill_rect_argb([banner[0], banner[1], 3, banner[3]], 0xff00_0000 | AMBER);
-        c.text(
-            "NVIDIA GPU SUPPORT IS WIP  \u{00b7}  AUTO-COMPATIBILITY ACTIVE",
-            [banner[0] + 8, banner[1], banner[2] - 12, banner[3]],
-            10,
-            700,
-            AMBER,
-            LINE | DT_CENTER,
-        );
+/// A dashboard dial: `share` (0..=1) of its top half lit in `lit`, with a needle.
+fn draw_gauge(c: &Canvas, centre: (f32, f32), r: f32, width: f32, share: Option<f32>, lit: u32) {
+    c.arc_argb(centre, r, 180.0, 180.0, width, 0xff2c1f3a);
+    if let Some(share) = share.map(|v| v.clamp(0.0, 1.0)) {
+        if share > 0.0 {
+            c.arc_argb(centre, r, 180.0, 180.0 * share, width, 0xff00_0000 | lit);
+        }
+        let angle = (180.0 + 180.0 * share).to_radians();
+        let tip = (centre.0 + (r - width) * angle.cos(), centre.1 + (r - width) * angle.sin());
+        c.line_argb(centre.0 as i32, centre.1 as i32, tip.0 as i32, tip.1 as i32, 3.0, 0xff00_0000 | INK);
+    }
+    c.disc_v_argb(centre, 6.0, 0xff00_0000 | INK, 0xff00_0000 | SUBTEXT);
+}
+
+/// The fps the speedometer reads to, end to end.
+const DIAL_FPS: f32 = 40.0;
+/// The target the red zone starts at.
+const TARGET_FPS: f32 = 30.0;
+
+/// The road ahead, the dashboard below it.
+const HOOD_Y: i32 = 410;
+
+/// The dashboard's top edge at `x`: flat at the sides, rising over the dials.
+fn hood_edge(x: f32) -> f32 {
+    let t = ((x - WIDTH as f32 / 2.0) / 300.0).clamp(-1.0, 1.0);
+    HOOD_Y as f32 - 46.0 * (1.0 - t * t)
+}
+
+fn draw_play_hub(c: &Canvas, s: &State) {
+    let horizon = 240;
+    match custom_background(&s.choices.background) {
+        Some((bmp, w, h)) => {
+            c.cover(bmp, (w, h), [0, TOP_H, WIDTH, HOOD_Y - TOP_H]);
+            c.gradient_v_argb([0, TOP_H, WIDTH, 120], 0xa00c0812, 0x000c0812);
+        }
+        None => draw_sunset(c, horizon, HOOD_Y + 20),
     }
 
-    // Centered TRIPLEX EDITION emblem (`assets/logo.png`) + crisp centered subtitle underneath.
-    let (draw_w, draw_h) = if a.logo_w > 0 && a.logo_h > 0 {
-        let w = 360i32;
-        let h = ((a.logo_h as f64 * w as f64) / a.logo_w as f64).round() as i32;
-        (w, h)
-    } else {
-        (420, 246)
-    };
-    let hero_top = if has_nv_banner { 98 } else { 64 };
-    let hero_bot = strip_y - 44;
-    let lx = (WIDTH - draw_w) / 2;
-    let ly = hero_top + ((hero_bot - hero_top) - draw_h) / 2;
-    c.image(a.logo, [lx, ly, draw_w, draw_h]);
+    // Brand, and what a run of this PC will get.
+    c.display("/// TRIPLEX", [28, TOP_H + 14, 300, 34], 30, ACCENT, LINE);
+    c.display("EDITION  \u{00b7}  BASÉ SUR REVICTORY", [30, TOP_H + 46, 420, 20], 15, INK, LINE);
+    c.text(&machine_line(s), [30, TOP_H + 68, 520, 18], 10, 600, SUBTEXT, LINE);
+    if s.choices.nvidia || s.gpu.as_ref().is_some_and(|g| g.vendor.is_nvidia()) {
+        let banner = [30, TOP_H + 92, 412, 24];
+        c.slate_panel(banner, 0xe41d1328, BORDER_CRISP_ARGB);
+        c.fill_rect_argb([banner[0], banner[1], 3, banner[3]], 0xff00_0000 | AMBER);
+        c.text("NVIDIA GPU SUPPORT IS WIP  \u{00b7}  AUTO-COMPATIBILITY ACTIVE", [banner[0] + 8, banner[1], banner[2] - 12, banner[3]], 10, 700, AMBER, LINE | DT_CENTER);
+    }
+    if let Some((n, w)) = WIDGETS.iter().enumerate().find(|(_, w)| w.what == What::HomeBackground) {
+        let hot = s.hot == Some(n);
+        c.slate_panel(w.at, if hot { 0xe0271a35 } else { 0xa00c0812 }, if hot { 0xff00_0000 | ACCENT } else { BORDER_CRISP_ARGB });
+        c.display(w.label, w.at, 14, if hot { ACCENT_HOT } else { INK }, LINE | DT_CENTER);
+    }
 
-    // Credit to the project it is built on, then this PC and what a run will get, in one line.
-    let tag = [(WIDTH - 180) / 2, ly + draw_h + 10, 180, 22];
-    c.fill_rect_argb(tag, 0xff00_0000 | ACCENT);
-    c.text("BASÉ SUR REVICTORY", tag, 11, 800, 0xffffff, LINE | DT_CENTER);
-    c.text(&machine_line(s), [80, tag[1] + tag[3] + 10, WIDTH - 160, 20], 11, 600, SUBTEXT, LINE | DT_CENTER);
+    // The dashboard: a hood over the dials, with a pink rim.
+    let mut hood: Vec<(f32, f32)> = (0..=WIDTH).step_by(16).map(|x| (x as f32, hood_edge(x as f32))).collect();
+    hood.extend([(WIDTH as f32, HEIGHT as f32), (0.0, HEIGHT as f32)]);
+    c.polygon_argb(&hood, 0xff0c0812);
+    for x in (0..WIDTH).step_by(16) {
+        let (x0, x1) = (x as f32, (x + 16) as f32);
+        c.line_argb(x, hood_edge(x0) as i32, x + 16, hood_edge(x1) as i32, 2.0, 0x70ff6fa8);
+    }
 
-    // Full-width sharp hairline 4-column telemetry strip (`y = 478..572`, zero floating cards).
-    let strip_h = DOCK_Y - strip_y;
-    c.fill_rect_argb([0, strip_y, WIDTH, strip_h], 0xf00d0e12);
-    c.line_argb(0, strip_y, WIDTH, strip_y, 1.0, 0xff272b34);
-
-    // --- Column 1 (x = 0..336): SAVE PROFILE ---
-    let manage_idx = WIDGETS.iter().position(|w| w.what == What::HomeProfileManage);
-    let drop_idx = WIDGETS.iter().position(|w| w.what == What::HomeProfile);
-    c.text("SAVE PROFILE", [22, strip_y + 12, 130, 16], 10, 700, DIM, LINE);
+    // The radio, left: the save profile and the picture settings.
+    c.round_argb([18, 420, 232, 212], 10, 0xff07050b);
+    c.stroke_round_argb([18, 420, 232, 212], 10, 1.0, BORDER_CRISP_ARGB);
+    c.display("SAVE PROFILE", [32, 426, 120, 20], 13, DIM, LINE);
+    if let Some((n, w)) = WIDGETS.iter().enumerate().find(|(_, w)| w.what == What::HomeProfileManage) {
+        c.text("Manage \u{203a}", w.at, 11, 600, if s.hot == Some(n) { ACCENT_HOT } else { ACCENT }, LINE | DT_RIGHT);
+    }
+    if let Some((di, dw)) = WIDGETS.iter().enumerate().find(|(_, w)| w.what == What::HomeProfile) {
+        let open = s.open_dropdown.as_ref().is_some_and(|d| d.what == What::HomeProfile);
+        let hot = s.hot == Some(di) || open;
+        c.round_argb(dw.at, 4, if hot { PANEL_HOVER_ARGB } else { PANEL_BG_ARGB });
+        if open {
+            c.stroke_round_argb(dw.at, 4, 1.0, 0xff00_0000 | ACCENT);
+        }
+        let (all, at) = values_for(What::HomeProfile, &s.choices, &s.profiles);
+        let label = all.get(at).map_or("Default", String::as_str);
+        c.display(label, [dw.at[0] + 10, dw.at[1], dw.at[2] - 32, dw.at[3]], 17, ACCENT, LINE);
+        c.text(if open { "\u{25b4}" } else { "\u{25be}" }, [dw.at[0] + dw.at[2] - 24, dw.at[1], 18, dw.at[3]], 12, 700, if hot { ACCENT } else { DIM }, LINE | DT_CENTER);
+    }
     let prof_meta = match active_profile(&s.choices, &s.profiles) {
         Some(p) if p.files > 0 => format!("{} \u{00b7} {} files", profiles::format_size(p.bytes), p.files),
         _ => "Empty save".to_owned(),
     };
-    c.text(&prof_meta, [118, strip_y + 12, 128, 16], 10, 600, FAINT, LINE);
-    c.text(
-        "Manage \u{203a}",
-        [244, strip_y + 12, 70, 16],
-        11,
-        600,
-        if s.hot == manage_idx { ACCENT_HOT } else { ACCENT },
-        LINE | DT_RIGHT,
-    );
-    if let Some(di) = drop_idx {
-        let dw = &WIDGETS[di];
-        let open = s.open_dropdown.as_ref().is_some_and(|d| d.what == What::HomeProfile);
-        let hot = s.hot == Some(di) || open;
-        c.slate_panel(
-            dw.at,
-            if hot { PANEL_HOVER_ARGB } else { INPUT_BG_ARGB },
-            if open { 0xff00_0000 | ACCENT } else if hot { BORDER_HOT_ARGB } else { BORDER_CRISP_ARGB },
-        );
-        let (all, at) = values_for(What::HomeProfile, &s.choices, &s.profiles);
-        let label = all.get(at).map_or("Default", String::as_str);
-        c.text(label, [dw.at[0] + 10, dw.at[1], dw.at[2] - 32, dw.at[3]], 12, 600, INK, LINE);
-        c.text(
-            if open { "\u{25b4}" } else { "\u{25be}" },
-            [dw.at[0] + dw.at[2] - 24, dw.at[1], 18, dw.at[3]],
-            12,
-            700,
-            if hot { ACCENT } else { DIM },
-            LINE | DT_CENTER,
-        );
-    }
-    c.line_argb(336, strip_y, 336, DOCK_Y, 1.0, HAIRLINE_ARGB);
-
-    // --- Column 2 (x = 336..682): DISPLAY & UPSCALING ---
+    c.text(&prof_meta, [32, 482, 206, 16], 10, 600, FAINT, LINE);
+    c.line_argb(30, 504, 238, 504, 1.0, HAIRLINE_ARGB);
     if let Some((n, w)) = WIDGETS.iter().enumerate().find(|(_, w)| w.what == What::HomeDisplayCard) {
         let hot = s.hot == Some(n);
         if hot {
-            c.fill_rect_argb([w.at[0] + 1, w.at[1] + 1, w.at[2] - 2, w.at[3] - 2], 0xff14171f);
+            c.round_argb([w.at[0] + 4, w.at[1] + 2, w.at[2] - 8, w.at[3] - 8], 6, 0xff140d1c);
         }
-        c.text("DISPLAY & UPSCALING", [w.at[0] + 22, w.at[1] + 14, 190, 16], 10, 700, DIM, LINE);
-        c.text("Configure \u{203a}", [w.at[0] + w.at[2] - 94, w.at[1] + 14, 72, 16], 11, 600, if hot { ACCENT } else { FAINT }, LINE | DT_RIGHT);
-
+        c.display("DISPLAY", [32, 512, 120, 20], 13, DIM, LINE);
+        c.text("Configure \u{203a}", [150, 512, 88, 20], 11, 600, if hot { ACCENT } else { FAINT }, LINE | DT_RIGHT);
         let (out_w, out_h) = s.choices.effective_output();
         let (caps, cap_i) = values(What::Cap, &s.choices);
         let cap_lbl = caps.get(cap_i).map_or("30 fps", String::as_str);
-        let res_line = if s.choices.ultrawide || victory_loader::resolution::is_non_16_9(out_w, out_h) {
-            format!("{out_w}\u{00d7}{out_h} UW  \u{00b7}  {cap_lbl}")
-        } else {
-            format!("{out_w}\u{00d7}{out_h}  \u{00b7}  {cap_lbl}")
-        };
-        c.text(&res_line, [w.at[0] + 22, w.at[1] + 36, w.at[2] - 44, 22], 14, 700, INK, LINE);
-
+        let uw = if s.choices.ultrawide || victory_loader::resolution::is_non_16_9(out_w, out_h) { " UW" } else { "" };
+        c.display(&format!("{out_w}\u{00d7}{out_h}{uw}  \u{00b7}  {cap_lbl}"), [32, 536, 206, 28], 22, ACCENT, LINE);
         let fsr_on = s.choices.fsr != 0;
         let up_line = if s.choices.series_s && !fsr_on {
             "Xbox Series S mode".to_owned()
@@ -1440,61 +1578,87 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
             };
             format!("{eng} {tier}{fg}{}", if s.choices.ray_tracing { " \u{00b7} RT" } else { "" })
         };
-        c.text(&up_line, [w.at[0] + 22, w.at[1] + 61, w.at[2] - 44, 18], 11, 400, DIM, LINE);
+        c.text(&up_line, [32, 566, 206, 18], 11, 600, SUBTEXT, LINE);
+        c.text(if s.choices.skip_intro { "Skip Intro" } else { "" }, [32, 586, 206, 18], 10, 600, FAINT, LINE);
     }
-    c.line_argb(682, strip_y, 682, DOCK_Y, 1.0, HAIRLINE_ARGB);
 
-    // --- Column 3 (x = 682..962): SHADER & PIPELINE CACHE ---
+    // The three dials: slowest 10%, the speedometer (median fps), cache readiness.
+    let run = last_run();
+    let base = 540.0;
+    let mid = (WIDTH / 2) as f32;
+    let speedo = (mid, base);
+    let r = 118.0;
+    let red_from = 180.0 + 180.0 * TARGET_FPS / DIAL_FPS;
+    for fps in (0..=40).step_by(5) {
+        let a = (180.0 + 180.0 * fps as f32 / DIAL_FPS).to_radians();
+        let (o, i) = (r + 12.0, r + 4.0 + if fps % 10 == 0 { 0.0 } else { 4.0 });
+        let col = if fps as f32 >= TARGET_FPS { 0xff00_0000 | REDLINE } else { 0xff00_0000 | DIM };
+        c.line_argb((speedo.0 + o * a.cos()) as i32, (speedo.1 + o * a.sin()) as i32, (speedo.0 + i * a.cos()) as i32, (speedo.1 + i * a.sin()) as i32, 2.0, col);
+    }
+    let tag = red_from.to_radians();
+    c.display("30", [(speedo.0 + (r + 26.0) * tag.cos()) as i32 - 14, (speedo.1 + (r + 26.0) * tag.sin()) as i32 - 10, 28, 20], 14, REDLINE, LINE | DT_CENTER);
+    let median = run.map(|r| r.median_fps as f32);
+    let lit = if median.is_some_and(|v| v >= TARGET_FPS) { GOOD } else { ACCENT };
+    draw_gauge(c, speedo, r, 14.0, median.map(|v| v / DIAL_FPS), lit);
+    c.arc_argb(speedo, r + 9.0, red_from, 360.0 - red_from, 3.0, 0xff00_0000 | REDLINE);
+    let (big, small) = match run {
+        Some(r) => (format!("{:.1}", r.median_fps), "FPS \u{00b7} LAST SESSION"),
+        None => ("--".to_owned(), "NO MEASURE YET"),
+    };
+    c.display(&big, [speedo.0 as i32 - 110, speedo.1 as i32 - 84, 220, 52], 50, INK, LINE | DT_CENTER);
+    c.display(small, [speedo.0 as i32 - 110, speedo.1 as i32 - 36, 220, 20], 14, SUBTEXT, LINE | DT_CENTER);
+    // The odometer: what the console and the window will be.
+    let odo = [speedo.0 as i32 - 108, speedo.1 as i32 + 12, 216, 24];
+    c.round_argb(odo, 4, 0xff07050b);
+    c.text(if s.choices.series_s { "Xbox Series S" } else { "Xbox Series X" }, [odo[0] + 8, odo[1], 110, odo[3]], 11, 700, GOOD, LINE);
+    c.text(if s.choices.borderless { "Borderless \u{00b7} F1" } else { "Windowed \u{00b7} F1" }, [odo[0] + 100, odo[1], 108, odo[3]], 11, 600, SUBTEXT, LINE | DT_RIGHT);
+
+    let side = 66.0;
+    let left = (mid - 232.0, base);
+    let slow = run.map(|r| r.p10_fps as f32);
+    draw_gauge(c, left, side, 9.0, slow.map(|v| v / DIAL_FPS), AMBER);
+    c.display(&slow.map_or_else(|| "--".to_owned(), |v| format!("{v:.1}")), [left.0 as i32 - 70, left.1 as i32 - 48, 140, 30], 28, INK, LINE | DT_CENTER);
+    c.display("SLOWEST 10%", [left.0 as i32 - 80, left.1 as i32 - 20, 160, 16], 12, SUBTEXT, LINE | DT_CENTER);
+    if let Some(r) = run {
+        c.display(&format!("{:.0} % < 15 FPS", r.dip_percent), [left.0 as i32 - 80, left.1 as i32 + 12, 160, 18], 13, DIM, LINE | DT_CENTER);
+    }
+
+    let right = (mid + 232.0, base);
     if let Some((n, w)) = WIDGETS.iter().enumerate().find(|(_, w)| w.what == What::HomeHealthCard) {
-        let hot = s.hot == Some(n);
-        if hot {
-            c.fill_rect_argb([w.at[0] + 1, w.at[1] + 1, w.at[2] - 2, w.at[3] - 2], 0xff14171f);
+        if s.hot == Some(n) {
+            c.round_argb(w.at, 10, 0xff140d1c);
         }
-        let exe_ok = Path::new(&s.choices.exe).is_file();
-        let has_warn = !exe_ok || !matches!(s.cache, CacheHealth::Warm(_) | CacheHealth::Checking) || s.pagefile.needs_attention();
-        c.text("SHADER & CACHE", [w.at[0] + 22, w.at[1] + 14, 150, 16], 10, 700, DIM, LINE);
-        let action_hint = if !exe_ok {
-            "Browse \u{203a}"
-        } else if s.pagefile.needs_attention() && matches!(s.cache, CacheHealth::Warm(_)) {
-            "Fix \u{203a}"
-        } else {
-            "Inspect \u{203a}"
-        };
-        c.text(action_hint, [w.at[0] + w.at[2] - 86, w.at[1] + 14, 64, 16], 11, 600, if has_warn { AMBER } else if hot { GOOD } else { FAINT }, LINE | DT_RIGHT);
-
-        let (headline, hcol) = if !exe_ok {
-            ("Game executable missing".to_owned(), AMBER)
-        } else if !matches!(s.cache, CacheHealth::Warm(_) | CacheHealth::Checking) {
-            cache_summary(s.cache)
-        } else if s.pagefile.health() == PagefileHealth::Low {
-            (format!("Low pagefile ({})", s.pagefile.live_gb_text()), AMBER)
-        } else if s.pagefile.health() == PagefileHealth::PendingReboot {
-            ("Restart Windows for pagefile".to_owned(), AMBER)
-        } else {
-            cache_summary(s.cache)
-        };
-        c.text(&headline, [w.at[0] + 22, w.at[1] + 36, w.at[2] - 40, 22], 14, 700, hcol, LINE);
-
-        let mode_lbl = if s.choices.safe() { "Safe Mode" } else { "Fast Renderer" };
-        let sub_line = format!(
-            "{mode_lbl}{}{}",
-            if s.choices.skip_intro { " \u{00b7} Skip Intro" } else { "" },
-            if s.choices.prepare { " \u{00b7} Auto-Warm" } else { "" }
-        );
-        c.text(&sub_line, [w.at[0] + 22, w.at[1] + 61, w.at[2] - 40, 18], 11, 400, DIM, LINE);
     }
-    c.line_argb(962, strip_y, 962, DOCK_Y, 1.0, HAIRLINE_ARGB);
+    let ready = match s.cache {
+        CacheHealth::Checking => None,
+        CacheHealth::Cold => Some(0.0),
+        CacheHealth::Warm(k) | CacheHealth::NeedsWork(k) if k.used_total > 0 => {
+            Some((k.used_total - k.used_missing.min(k.used_total)) as f32 / k.used_total as f32)
+        }
+        CacheHealth::Warm(_) => Some(1.0),
+        CacheHealth::NeedsWork(_) => Some(0.0),
+    };
+    let ready_col = if ready.is_some_and(|v| v >= 1.0) { GOOD } else { AMBER };
+    draw_gauge(c, right, side, 9.0, ready, ready_col);
+    c.display(&ready.map_or_else(|| "...".to_owned(), |v| format!("{:.0} %", v * 100.0)), [right.0 as i32 - 70, right.1 as i32 - 48, 140, 30], 28, INK, LINE | DT_CENTER);
+    c.display("PIPELINES READY", [right.0 as i32 - 80, right.1 as i32 - 20, 160, 16], 12, SUBTEXT, LINE | DT_CENTER);
+    let exe_ok = Path::new(&s.choices.exe).is_file();
+    let (headline, hcol) = if !exe_ok {
+        ("Game executable missing".to_owned(), AMBER)
+    } else if !matches!(s.cache, CacheHealth::Warm(_) | CacheHealth::Checking) {
+        cache_summary(s.cache)
+    } else if s.pagefile.health() == PagefileHealth::Low {
+        (format!("Low pagefile ({})", s.pagefile.live_gb_text()), AMBER)
+    } else if s.pagefile.health() == PagefileHealth::PendingReboot {
+        ("Restart Windows for pagefile".to_owned(), AMBER)
+    } else {
+        cache_summary(s.cache)
+    };
+    c.text(&headline, [right.0 as i32 - 110, right.1 as i32 + 10, 220, 16], 11, 700, hcol, LINE | DT_CENTER);
+    let mode_lbl = if s.choices.safe() { "Safe Mode" } else { "Fast Renderer" };
+    c.text(mode_lbl, [right.0 as i32 - 110, right.1 as i32 + 26, 220, 14], 10, 600, DIM, LINE | DT_CENTER);
 
-    // --- Column 4 (x = 962..1152): BUILD TARGET ---
-    c.text("TARGET", [984, strip_y + 14, 146, 16], 10, 700, DIM, LINE);
-    let console_lbl = if s.choices.series_s { "Xbox Series S" } else { "Xbox Series X" };
-    c.text(console_lbl, [984, strip_y + 36, 146, 22], 14, 700, INK, LINE);
-    let extra_tag = if s.choices.borderless { "Borderless \u{00b7} F1" } else { "Windowed \u{00b7} F1" };
-    c.text(extra_tag, [984, strip_y + 61, 146, 18], 11, 400, DIM, LINE);
-
-    // Solid bottom command bar (`y = DOCK_Y..HEIGHT`).
-    c.fill_rect_argb([0, DOCK_Y, WIDTH, DOCK_H], DOCK_BAR_ARGB);
-    c.line_argb(0, DOCK_Y, WIDTH, DOCK_Y, 1.0, HAIRLINE_ARGB);
+    // The warning lights, and the ignition.
     if let Some((n, w)) = WIDGETS.iter().enumerate().find(|(_, w)| w.what == What::HomeStatusArea) {
         draw_status_strip(c, s, n, w.at);
     }
@@ -2158,15 +2322,10 @@ fn draw_dropdown_popup(c: &Canvas, d: &OpenDropdown) {
 }
 
 fn draw(c: &Canvas, s: &State) {
-    let a = assets();
-    if s.tab == Tab::Play && a.background != 0 {
-        c.image(a.background, [0, 0, WIDTH, HEIGHT]);
-    } else {
-        c.fill_rect_argb([0, 0, WIDTH, HEIGHT], 0xff00_0000 | STAGE_RGB);
-    }
+    c.fill_rect_argb([0, 0, WIDTH, HEIGHT], 0xff00_0000 | STAGE_RGB);
 
     match s.tab {
-        Tab::Play => draw_play_hub(c, s, a),
+        Tab::Play => draw_play_hub(c, s),
         Tab::Settings => {
             draw_settings(c, s);
             draw_bottom_dock(c, s);
@@ -2394,6 +2553,31 @@ fn browse(window: HWND) {
         refresh_cache(window);
         again(window);
     }
+}
+
+/// Asks for a picture to show behind the dashboard; cancelling goes back to
+/// the drawn sunset.
+fn pick_background(window: HWND) {
+    let mut file = vec![0u16; 1024];
+    let filter = wide("Pictures\0*.jpg;*.jpeg;*.png;*.bmp\0");
+    let mut dialog = OPENFILENAMEW {
+        lStructSize: size_of::<OPENFILENAMEW>() as u32,
+        hwndOwner: window,
+        lpstrFilter: filter.as_ptr(),
+        lpstrFile: file.as_mut_ptr(),
+        nMaxFile: file.len() as u32,
+        Flags: OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR,
+        ..Default::default()
+    };
+    // SAFETY: a filled description whose buffers outlive the call.
+    let picked = if unsafe { GetOpenFileNameW(&mut dialog) } != 0 {
+        let n = file.iter().position(|&c| c == 0).unwrap_or(0);
+        String::from_utf16_lossy(&file[..n])
+    } else {
+        String::new()
+    };
+    with(|s| s.choices.background = picked);
+    again(window);
 }
 
 /// The visible widget at `(x, y)` (96-DPI logical coordinates) for `s`.
@@ -2631,12 +2815,8 @@ fn open_folder_in_explorer(window: HWND, dir: &Path, label: &str) {
 /// "The game has ended." with the last run's fps summary read back from its
 /// play log, when "Write a log" was on and the log has windows of play.
 fn ended_with_summary() -> String {
-    let summary = home()
-        .ok()
-        .and_then(|h| super::last_run::newest_play_log(&h.join("logs")))
-        .and_then(|log| super::last_run::summarize_file(&log))
-        // Fewer windows (about a minute of play) are too little to judge by.
-        .filter(|s| s.windows >= 12);
+    let summary = read_last_run();
+    *LAST_RUN.lock().unwrap_or_else(|e| e.into_inner()) = Some(summary);
     match summary {
         Some(s) => format!("The game has ended. {}", s.line()),
         None => "The game has ended.".to_owned(),
@@ -3120,6 +3300,7 @@ fn check_updates(window: HWND) {
 fn act(window: HWND, what: What) {
     let jobs = match what {
         What::Browse => return browse(window),
+        What::HomeBackground => return pick_background(window),
         What::ProfileNew => {
             create_save_profile(window, false);
             return;
@@ -4025,10 +4206,6 @@ mod tests {
         unsafe {
             assert_eq!(GdiplusStartup(&mut token, &startup, null_mut()), Ok);
         }
-        let a = assets();
-        assert_ne!(a.background, 0, "embedded background JPEG did not decode");
-        assert_ne!(a.logo, 0, "embedded ReVIctory logo PNG did not decode");
-        assert!(a.logo_w > 200 && a.logo_h > 100);
 
         let dump_dir = std::env::var_os("VICTORY_LAUNCHER_SHOTS").map(std::path::PathBuf::from);
         let sample = Choices {
@@ -4265,6 +4442,10 @@ mod tests {
         drop_state.open_dropdown = build_dropdown(res_w, &drop_state);
         assert!(drop_state.open_dropdown.is_some());
         scenarios.push(("dropdown_open", drop_state));
+        // Play once the game is found: the ignition is lit.
+        let mut ready = scenarios[0].1.clone_for_test();
+        ready.choices.exe = std::env::current_exe().unwrap().display().to_string();
+        scenarios.push(("play_ready", ready));
 
         for (name, st) in scenarios {
             // SAFETY: headless 32-bit DIB render via exact `draw()` path.
@@ -4283,7 +4464,7 @@ mod tests {
                     },
                     ..Default::default()
                 };
-                let mut bits: *mut c_void = null_mut();
+                let mut bits: *mut std::ffi::c_void = null_mut();
                 let dib = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
                 assert!(!dib.is_null() && !bits.is_null());
                 let old = SelectObject(dc, dib);

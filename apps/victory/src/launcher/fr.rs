@@ -31,6 +31,13 @@ const WHOLE: &[(&str, &str)] = &[
     ("System status", "État du système"),
     ("Click to inspect Game & Cache or fix any pending setup alerts.", "Clique pour voir Jeu et cache, ou régler une alerte en attente."),
     ("LAUNCH", "LANCER"),
+    ("BACKGROUND IMAGE", "FOND D'ÉCRAN"),
+    ("Pick a picture of your own for this screen (it stays on this PC). Cancel to go back to the sunset.", "Choisis ta propre image pour cet écran (elle reste sur ce PC). Annuler remet le coucher de soleil."),
+    ("FPS · LAST SESSION", "FPS · DERNIÈRE SESSION"),
+    ("NO MEASURE YET", "PAS ENCORE DE MESURE"),
+    ("SLOWEST 10%", "10 % LES PLUS LENTS"),
+    ("PIPELINES READY", "PIPELINES PRÊTS"),
+    ("DISPLAY", "AFFICHAGE"),
     ("Starts the game once warm; when showing WARM FIRST, click to translate shaders and warm used pipelines.", "Lance le jeu une fois préchauffé ; sur PRÉCHAUFFER, traduit les shaders et préchauffe ceux déjà utilisés."),
     ("Click to open Game & Cache or locate the game executable.", "Clique pour ouvrir Jeu et cache, ou trouver le jeu."),
     // Settings pages
