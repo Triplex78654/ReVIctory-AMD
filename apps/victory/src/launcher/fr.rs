@@ -170,7 +170,7 @@ const WHOLE: &[(&str, &str)] = &[
     ("Choose the game", "Choisis le jeu"),
     ("GAME UPSCALER", "MISE À L'ÉCHELLE DU JEU"),
     ("NVIDIA GPU SUPPORT IS WIP  \u{00b7}  AUTO-COMPATIBILITY ACTIVE", "CARTES NVIDIA EN COURS DE PRISE EN CHARGE  \u{00b7}  COMPATIBILITÉ AUTO ACTIVE"),
-    ("SAVE PROFILE", "PROFIL DE SAUVEGARDE"),
+    ("SAVE PROFILE", "SAUVEGARDE"),
     ("Empty save", "Sauvegarde vide"),
     ("Manage \u{203a}", "Gérer \u{203a}"),
     ("Default", "Par défaut"),
@@ -329,6 +329,12 @@ const PARTS: &[(&str, &str)] = &[
     (" \u{00b7} RAM ", " \u{00b7} RAM "),
     (" \u{00b7} Free ", " \u{00b7} libre "),
     (" files", " fichiers"),
+    ("Uncapped", "Sans limite"),
+    ("Fast Renderer", "Rendu rapide"),
+    (" Quality", " Qualité"),
+    (" QUALITY", " QUALITÉ"),
+    (" Balanced", " Équilibré"),
+    (" BALANCED", " ÉQUILIBRÉ"),
 ];
 
 fn whole() -> &'static HashMap<&'static str, &'static str> {
