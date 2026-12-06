@@ -6,6 +6,7 @@
 
 mod agility;
 mod choices;
+mod fr;
 mod last_run;
 mod pagefile;
 mod profile_dialog;

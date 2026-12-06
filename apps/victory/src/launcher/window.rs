@@ -997,7 +997,7 @@ impl Canvas {
     fn text(&self, text: &str, at: [i32; 4], size: i32, weight: i32, rgb: u32, format: DRAW_TEXT_FORMAT) {
         let [x, y, w, h] = at.map(px);
         let mut rect = RECT { left: x, top: y, right: x + w, bottom: y + h };
-        let mut line = wide(text);
+        let mut line = wide(&super::fr::tr(text));
         line.pop();
         // SAFETY: a font of ours, restored and deleted; `line` has `line.len()` UTF-16 units.
         unsafe {
@@ -2336,7 +2336,7 @@ fn refresh_cache(window: HWND) {
 
 pub(super) fn say(window: HWND, text: &str) {
     // SAFETY: NUL-terminated texts.
-    unsafe { MessageBoxW(window, wide(text).as_ptr(), wide("ReVIctory").as_ptr(), MB_OK | MB_ICONWARNING) };
+    unsafe { MessageBoxW(window, wide(&super::fr::tr(text)).as_ptr(), wide("ReVIctory").as_ptr(), MB_OK | MB_ICONWARNING) };
 }
 
 pub(super) fn hide(window: HWND) {
