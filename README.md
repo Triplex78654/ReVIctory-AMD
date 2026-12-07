@@ -48,6 +48,24 @@ dépendront de ta machine.
 
 En jeu : **F1** ouvre le menu, **F3** affiche ou cache les fps.
 
+## Branches et qualité
+
+- **`main`** est la version stable : celle des releases.
+- **`test`** reçoit les essais avant `main`. Rien n'y passe sans test en jeu.
+- Chaque release dit s'il faut **repréchauffer** les shaders (impact sur le cache :
+  aucun, partiel ou total), et sur quel matériel elle a été mesurée.
+- Les règles complètes : [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Un problème ?
+
+| Symptôme | À faire |
+|---|---|
+| Le jeu rame les premières minutes | Les pipelines se préparent encore : clique sur **PRÉCHAUFFER** une fois, puis relance. |
+| Bandeau « fichier d'échange » | Clique dessus pour le régler, puis redémarre le PC. |
+| Windows 10 : message sur l'Agility SDK | Accepte l'installation proposée par le launcher. |
+| Windows bloque l'exe (SmartScreen) | « Informations complémentaires », puis « Exécuter quand même » : l'exe n'est pas signé. |
+| Autre chose | Ouvre un [ticket « Bug »](https://github.com/Triplex78654/ReVIctory-AMD/issues/new/choose) avec ta carte, ton pilote et ton journal `%LOCALAPPDATA%\revictory\logs\play-*.log` (enlève ton nom d'utilisateur). |
+
 ## English
 
 **TRIPLEX EDITION** is an AMD-focused fork of [ReVIctory](https://github.com/ReTerryDavis/ReVIctory):
