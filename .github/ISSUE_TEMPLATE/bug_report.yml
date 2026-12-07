@@ -1,0 +1,59 @@
+name: Bug
+description: Un plantage, un bug d'affichage ou une baisse de fps / a crash, a visual bug or an fps drop
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci ! Sans ta configuration et ton journal, on ne peut presque rien faire.
+        Thanks! Without your setup and your log we can hardly do anything.
+  - type: input
+    id: version
+    attributes:
+      label: Version de TRIPLEX EDITION / version
+      placeholder: v0.6.0-triplex.1
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Carte graphique et pilote / GPU and driver
+      placeholder: Radeon RX 6750 XT 12 Go, Adrenalin 26.11.2
+    validations:
+      required: true
+  - type: input
+    id: cpu
+    attributes:
+      label: Processeur, RAM, Windows / CPU, RAM, Windows
+      placeholder: Ryzen 7 5800X, 64 Go, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce qui se passe / What happens
+      description: Où dans le jeu, après combien de temps, à chaque fois ou parfois ? / Where, after how long, always or sometimes?
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Réglages du launcher / launcher settings
+      description: Console, résolution, upscaler, génération d'images, champ Extra. / Console, resolution, upscaler, frame generation, Extra field.
+  - type: textarea
+    id: log
+    attributes:
+      label: Journal / log
+      description: |
+        Joins le dernier `%LOCALAPPDATA%\revictory\logs\play-*.log` (bouton du launcher pour ouvrir le dossier).
+        Remplace d'abord ton nom d'utilisateur Windows dans le fichier.
+        Attach the newest play log; replace your Windows user name in it first.
+    validations:
+      required: true
+  - type: checkboxes
+    id: legal
+    attributes:
+      label: Règles / rules
+      options:
+        - label: Je n'ai joint aucun fichier du jeu ni lien vers une copie / no game files or links to copies
+          required: true
